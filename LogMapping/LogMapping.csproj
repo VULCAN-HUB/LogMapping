@@ -6,7 +6,9 @@
     <AssemblyName>LogMapping</AssemblyName>
     <RootNamespace>LogMapping</RootNamespace>
     <ApplicationIcon>icon.ico</ApplicationIcon>
-    <Version>0.2.5-beta.5</Version>
+    <!-- Version = 숫자 버전(파일 버전용). 화면·업데이트·태그 표기는 InformationalVersion = VULCAN 표기. -->
+    <Version>0.2.8</Version>
+    <InformationalVersion>Beta-Ver.0.2.8</InformationalVersion>
     <Product>LogMapping</Product>
     <Company>Unknown</Company>
     <Authors>Unknown</Authors>

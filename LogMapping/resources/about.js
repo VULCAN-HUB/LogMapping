@@ -6,7 +6,7 @@ async function openAbout() {
   aboutError(null);
   try {
     const info = await callNative('appInfo');
-    document.getElementById('about-version').textContent = info.version + (info.channel === 'beta' ? ' · 베타 / PREVIEW' : '');
+    document.getElementById('about-version').textContent = info.version;
     document.getElementById('about-platform').textContent = info.platform;
     const result = await callNative('updateStatus');
     renderUpdate(result.status);

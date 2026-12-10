@@ -7,7 +7,7 @@ using System.Text.Json;
 if (args.Length > 0 && args[0] == "--live")
 {
     string cache = args.Length > 1 ? Path.GetFullPath(args[1]) : Path.Combine(Path.GetTempPath(), "LogMapping-live-" + Guid.NewGuid().ToString("N"));
-    using var live = new AppUpdates("0.2.3-beta", cache);
+    using var live = new AppUpdates("Beta-Ver.0.2.6", cache);
     await live.CheckAsync();
     Console.WriteLine(JsonSerializer.Serialize(live.Status));
     if (live.Status.State != "available") throw new Exception("Expected a newer published beta for the simulated older version.");
@@ -31,37 +31,49 @@ object Release(string tag, bool preview = false, string asset = "LogMapping.exe"
     digest = digest ?? "sha256:" + hash, browser_download_url = url ?? $"https://github.com/VULCAN-HUB/LogMapping/releases/download/{tag}/{asset}" } }
 };
 string Json(params object[] records) => JsonSerializer.Serialize(records);
-string feed = Json(Release("v0.2.6-beta.1", true));
-AppUpdates Service(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> handler) => new("0.2.5-beta.1", Path.Combine(root, Guid.NewGuid().ToString("N")), new HttpClient(new Handler(handler)), true);
+string feed = Json(Release("Beta-Ver.0.2.9", true));
+AppUpdates Service(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> handler) => new("Beta-Ver.0.2.8", Path.Combine(root, Guid.NewGuid().ToString("N")), new HttpClient(new Handler(handler)), true);
 HttpResponseMessage Ok(string text) => new(HttpStatusCode.OK) { Content = new StringContent(text) };
 HttpResponseMessage Binary(byte[] bytes) => new(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) };
-await Test("semantic numeric versions and preview precedence", () => Sync(() => {
-    Assert(SemanticVersion.Parse("0.10.0").CompareTo(SemanticVersion.Parse("0.9.9")) > 0);
-    Assert(SemanticVersion.Parse("1.0.0-beta.10").CompareTo(SemanticVersion.Parse("1.0.0-beta.2")) > 0);
-    Assert(SemanticVersion.Parse("1.0.0").CompareTo(SemanticVersion.Parse("1.0.0-rc.1")) > 0);
-    Assert(SemanticVersion.Parse("1.0.0+build").CompareTo(SemanticVersion.Parse("1.0.0")) == 0);
-    foreach (var bad in new[] { "1.01.0", "1.0.0-beta.01", "1.0", "latest", "1.0.0;cmd" }) { try { SemanticVersion.Parse(bad); throw new Exception("accepted invalid version"); } catch (FormatException) { } }
+await Test("VULCAN version labels parse and order numerically", () => Sync(() => {
+    int C(string a, string b) => SemanticVersion.Parse(a).CompareTo(SemanticVersion.Parse(b));
+    Assert(C("Beta-Ver.0.10.0", "Beta-Ver.0.9.9") > 0);
+    Assert(C("Beta-Ver.0.2.8", "Beta-Ver.0.2.8-SNAPSHOT") > 0);
+    Assert(C("Ver.1.0.0-RC1", "Beta-Ver.0.99.0") > 0);
+    Assert(C("Ver.1.0.0-RC10", "Ver.1.0.0-RC2") > 0);
+    Assert(C("Ver.1.0.0", "Ver.1.0.0-RC1") > 0);
+    Assert(C("Beta-Ver.0.2.8+abc123", "Beta-Ver.0.2.8") == 0);
+    Assert(SemanticVersion.Parse("Beta-Ver.0.2.8").Preview && SemanticVersion.Parse("Ver.1.0.0-RC1").Preview && !SemanticVersion.Parse("Ver.1.0.0").Preview);
+    foreach (var bad in new[] { "v0.2.4-beta", "0.2.8", "Beta-Ver.0.2", "Beta-Ver.01.2.3", "Ver.1.0.0-RC0", "Ver.1.0.0-beta.1", "beta-ver.0.2.8", "Beta-Ver.0.2.8;cmd", "latest" })
+    { try { SemanticVersion.Parse(bad); throw new Exception("accepted invalid version " + bad); } catch (FormatException) { } }
+}));
+await Test("running Beta-Ver label uses beta channel", () => Sync(() => {
+    using var service = Service((_, _) => throw new Exception("no network"));
+    Assert(service.Status.Channel == "beta" && service.Status.CurrentVersion == "Beta-Ver.0.2.8");
 }));
 await Test("stable excludes prereleases including inconsistent flags", () => Sync(() => {
-    Assert(AppUpdates.Select(Json(Release("v1.0.0"), Release("v2.0.0-beta.1")), "1.0.0", false) == null);
-    Assert(AppUpdates.Select(Json(Release("v1.0.0"), Release("v2.0.0", true)), "1.0.0", false) == null);
+    Assert(AppUpdates.Select(Json(Release("Ver.1.0.0"), Release("Ver.2.0.0-RC1")), "Ver.1.0.0", false) == null);
+    Assert(AppUpdates.Select(Json(Release("Ver.1.0.0"), Release("Ver.2.0.0", true)), "Ver.1.0.0", false) == null);
+    Assert(AppUpdates.Select(Json(Release("Ver.1.0.0"), Release("Ver.1.0.1")), "Ver.1.0.0", false)?.Version == "Ver.1.0.1");
 }));
 await Test("beta feed chooses highest version rather than publication order", () => Sync(() => {
-    Assert(AppUpdates.Select(Json(Release("v0.3.0-beta.2", true), Release("v0.2.6", false), Release("v0.3.0-beta.10", true)), "0.2.5-beta.1", true)?.Version == "0.3.0-beta.10");
+    Assert(AppUpdates.Select(Json(Release("Beta-Ver.0.3.0", true), Release("Beta-Ver.0.2.9", true), Release("Beta-Ver.0.10.0", true)), "Beta-Ver.0.2.8", true)?.Version == "Beta-Ver.0.10.0");
 }));
-await Test("equal and older versions never downgrade", () => Sync(() => Assert(AppUpdates.Select(Json(Release("v0.2.4-beta", true)), "0.2.5-beta.1", true) == null)));
-await Test("legacy tags are tolerated", () => Sync(() => Assert(AppUpdates.Select(Json(Release("v0.1-beta", true), Release("v0.2.4-beta", true)), "0.2.5-beta.1", true) == null)));
+await Test("equal and older versions never downgrade", () => Sync(() => Assert(AppUpdates.Select(Json(Release("Beta-Ver.0.2.7", true), Release("Beta-Ver.0.2.8", true)), "Beta-Ver.0.2.8", true) == null)));
+await Test("tags outside the version format are skipped, not fatal", () => Sync(() => {
+    Assert(AppUpdates.Select(Json(Release("v0.1-beta", true), Release("v9.9.9-beta", true), Release("notes", true), Release("Beta-Ver.0.2.9", true)), "Beta-Ver.0.2.8", true)?.Version == "Beta-Ver.0.2.9");
+}));
 await Test("unsupported architecture asset not selected", async () => {
-    using var service = Service((_, _) => Task.FromResult(Ok(Json(Release("v1.0.0", false, "LogMapping-arm64.exe")))));
+    using var service = Service((_, _) => Task.FromResult(Ok(Json(Release("Beta-Ver.0.2.9", true, "LogMapping-arm64.exe")))));
     await service.CheckAsync(); Assert(service.Status.State == "unavailable");
 });
 await Test("missing hash and empty channel are unavailable", async () => {
-    foreach (var body in new[] { "[]", Json(Release("v1.0.0", digest: "")) }) {
+    foreach (var body in new[] { "[]", Json(Release("Beta-Ver.0.2.9", true, digest: "")) }) {
         using var service = Service((_, _) => Task.FromResult(Ok(body))); await service.CheckAsync(); Assert(service.Status.State == "unavailable");
     }
 });
 await Test("unsafe asset URL and malformed metadata are errors", async () => {
-    foreach (var body in new[] { "{oops", "{}", "[{}]", Json(Release("v1.0.0", url: "https://example.invalid/LogMapping.exe")) }) {
+    foreach (var body in new[] { "{oops", "{}", "[{}]", Json(Release("Beta-Ver.0.2.9", true, url: "https://example.invalid/LogMapping.exe")) }) {
         using var service = Service((_, _) => Task.FromResult(Ok(body))); await service.CheckAsync(); Assert(service.Status.State == "error");
     }
 });
@@ -115,7 +127,7 @@ await Test("brand and download URL allowlists reject arbitrary commands", () => 
     foreach (var url in new[] { "http://github.com/VULCAN-HUB/LogMapping/releases/download/v1/a", "https://github.com/other/repo/releases/download/v1/a", "https://github.com.evil.invalid/a", "https://user@release-assets.githubusercontent.com/a", "https://release-assets.githubusercontent.com:444/a" }) Assert(!AppUpdates.AllowedDownload(new Uri(url)));
 }));
 await Test("unsupported platform makes no network request", async () => {
-    using var service = new AppUpdates("1.0.0", root, new HttpClient(new Handler((_, _) => throw new Exception("network attempted"))), false);
+    using var service = new AppUpdates("Ver.1.0.0", root, new HttpClient(new Handler((_, _) => throw new Exception("network attempted"))), false);
     await service.CheckAsync(); await service.DownloadAsync(); Assert(service.Status.State == "unavailable");
 });
 InstallPlan Plan()

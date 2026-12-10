@@ -20,6 +20,7 @@ using(var db=new CatalogDb(dbPath))
  Check("full path and backslash search",()=>{Assert(Rows(db.SearchJson("project.2026/photo",20,new[]{a})).GetArrayLength()==1);Assert(Rows(db.SearchJson("project.2026\\photo",20,new[]{a})).GetArrayLength()==1);});
  Check("literal SQL wildcard chars",()=>Assert(Rows(db.SearchJson("_%",20,new[]{a})).GetArrayLength()==1));
  Check("color filter before limit",()=>{db.SetItemColor(a,"small.JPG","#red");var r=Rows(db.SearchJson("jpg",1,new[]{a},"#red"));Assert(r.GetArrayLength()==1&&r[0].GetProperty("name").GetString()=="small.JPG");});
+ Check("folder-first search splits folders and files",()=>{var d=Rows(db.SearchJson("project",20,new[]{a},foldersOnly:true));Assert(d.GetArrayLength()==1&&d[0].GetProperty("is_dir").GetInt32()==1);var f=Rows(db.SearchJson("project",20,new[]{a},filesOnly:true));Assert(f.GetArrayLength()==1&&f[0].GetProperty("name").GetString()=="photo.jpg");});
  Check("missing tag target reports failure",()=>{bool threw=false;try{db.SetItemColor(a,"missing.jpg","#red");}catch(InvalidOperationException){threw=true;}Assert(threw);});
  Check("category and size ordering",()=>{var r=Rows(db.FilesByExtsJson(a,"jpg",20,"size-desc"));Assert(r.GetArrayLength()==2&&r[0].GetProperty("size").GetInt32()==30);});
  Check("rescan retains old generation and copies colors",()=>{var n=Drive(db,3,"E:\\");db.InsertStreaming(n,e=>e("","small.JPG",false,2,""));db.CopyColors(a,n);Assert(Rows(db.FilesByColorJson(n,"#red",20)).GetArrayLength()==1);Assert(Rows(db.DriveStatsJson(a))[0].GetProperty("files").GetInt32()==5);});
@@ -34,9 +35,10 @@ using(var db=new CatalogDb(dbPath))
  Check("backup opens with same database identity",()=>{var info=Rows(db.DescribeJson());var bp=System.IO.Path.Combine(root,"backup.db");db.BackupTo(bp);using var backup=new CatalogDb(bp);Assert(Rows(backup.DescribeJson()).GetProperty("databaseId").GetString()==info.GetProperty("databaseId").GetString());Assert(Rows(backup.DriveStatsJson(a))[0].GetProperty("files").GetInt32()==5);});
 }
 Check("legacy name-only FTS migration preserves rows",()=>{
- using(var conn=new SqliteConnection(new SqliteConnectionStringBuilder{DataSource=dbPath,Pooling=false}.ToString())){conn.Open();using var c=conn.CreateCommand();c.CommandText="DROP TRIGGER files_fts_ai; DROP TRIGGER files_fts_ad; DROP TABLE files_fts; CREATE VIRTUAL TABLE files_fts USING fts5(name,content='files',content_rowid='id',tokenize='trigram');DELETE FROM meta WHERE k='fts_schema';";c.ExecuteNonQuery();}
+ using(var conn=new SqliteConnection(new SqliteConnectionStringBuilder{DataSource=dbPath,Pooling=false}.ToString())){conn.Open();using var c=conn.CreateCommand();c.CommandText="DROP TRIGGER files_fts_ai; DROP TRIGGER files_fts_ad; DROP TABLE files_fts; CREATE VIRTUAL TABLE files_fts USING fts5(name,content='files',content_rowid='id',tokenize='trigram');DELETE FROM meta WHERE k='fts_schema';DROP INDEX idx_files_dirs;";c.ExecuteNonQuery();}
  var progress=new List<int>();
  using var db=new CatalogDb(dbPath,progress.Add);Assert(Rows(db.SearchJson("project.2026/photo",20,new long[]{1})).GetArrayLength()==1);
+ Assert(Rows(db.SearchJson("project",20,new long[]{1},foldersOnly:true)).GetArrayLength()==1); // 옛 DB에 폴더 색인이 생겼다
  Assert(progress.Count>0&&progress[^1]==100&&progress.SequenceEqual(progress.OrderBy(x=>x))); // 진행률은 늘기만 하고 100으로 끝난다
  Assert(!File.Exists(dbPath+"-wal")||new FileInfo(dbPath+"-wal").Length==0); // 이행 직후 WAL을 합쳐 둔다
 });

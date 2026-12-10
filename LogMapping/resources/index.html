@@ -1121,7 +1121,17 @@ async function renderSearch(el){
   else if(filterCat==='other')params.extensions='!'+Object.values(EXT_MAP).flat().join(',');
   // 세 글자 미만은 색인을 못 써 전체 목록을 훑는다(실측 341만 파일·HDD 첫 실행 6분). 멈춘 것으로 오해하지 않게 알린다.
   el.innerHTML='<div class="no-res">검색 중...'+(Array.from(q).length<3?'<br><span style="font-size:11px">두 글자 이하 검색은 전체 목록을 훑습니다. 큰 카탈로그의 첫 검색은 몇 분 걸릴 수 있습니다.</span>':'')+'</div>';
-  try{var rows=dbRows(await dbCall('dbSearch',params));if(epoch!==_renderEpoch)return;mountFlatList(el,rows,'검색 결과',q,50000);}
+  try{
+    // 1단계: 폴더만(폴더 전용 색인, 1초 이내) → 바로 보여 준다. 2단계: 파일을 찾아 그 아래에 이어 붙인다.
+    var dirs=dbRows(await dbCall('dbSearch',Object.assign({},params,{foldersOnly:true})));if(epoch!==_renderEpoch)return;
+    if(params.foldersOnly){mountFlatList(el,dirs,'검색 결과',q,50000);return;}
+    if(dirs.length)mountFlatList(el,dirs,'폴더 결과 (파일 검색 중…)',q,50000);
+    else if(el.querySelector('.no-res'))el.querySelector('.no-res').insertAdjacentHTML('beforeend','<br><span style="font-size:11px">일치하는 폴더 없음 · 파일 검색 중…</span>');
+    var files=dbRows(await dbCall('dbSearch',Object.assign({},params,{filesOnly:true,limit:Math.max(1,params.limit-dirs.length)})));if(epoch!==_renderEpoch)return;
+    var top=_fl.scroll&&dirs.length?_fl.scroll.scrollTop:0;
+    mountFlatList(el,dirs.concat(files),'검색 결과',q,50000);
+    if(top&&_fl.scroll){_fl.scroll.scrollTop=top;renderFlatVisible();}
+  }
   catch(e){if(epoch===_renderEpoch)showLoadError(el,e);}
 }
 

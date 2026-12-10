@@ -9,16 +9,21 @@ using System.Text.RegularExpressions;
 
 namespace LogMapping;
 
-internal sealed record SemanticVersion(BigInteger Major, BigInteger Minor, BigInteger Patch, string Pre) : IComparable<SemanticVersion>
+// VULCAN version labels: Beta-Ver.0.2.8, Beta-Ver.0.2.8-SNAPSHOT, Ver.1.0.0-RC1, Ver.1.0.0 (+build metadata ignored).
+internal sealed record SemanticVersion(BigInteger Major, BigInteger Minor, BigInteger Patch, string Pre, bool Beta) : IComparable<SemanticVersion>
 {
+    public bool Preview => Beta || Pre.Length != 0;
     public static SemanticVersion Parse(string text)
     {
-        var m = Regex.Match(text, @"^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$");
+        var m = Regex.Match(text, @"^(Beta-)?Ver\.(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(SNAPSHOT|RC([1-9]\d*)))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$");
         if (!m.Success) throw new FormatException("배포 버전 형식이 올바르지 않습니다.");
-        string pre = m.Groups[4].Value;
-        if (pre.Split('.').Any(x => x.Length > 1 && x.All(char.IsDigit) && x[0] == '0'))
-            throw new FormatException("잘못된 테스트 버전 번호입니다.");
-        return new(BigInteger.Parse(m.Groups[1].Value), BigInteger.Parse(m.Groups[2].Value), BigInteger.Parse(m.Groups[3].Value), pre);
+        // SNAPSHOT < RC1 < RC2 < release. Pre is internal semver form so RC10 sorts after RC2.
+        string pre = m.Groups[5].Value == "SNAPSHOT" ? "a.snapshot" : m.Groups[6].Success ? "rc." + m.Groups[6].Value : "";
+        return new(BigInteger.Parse(m.Groups[2].Value), BigInteger.Parse(m.Groups[3].Value), BigInteger.Parse(m.Groups[4].Value), pre, m.Groups[1].Success);
+    }
+    public static bool TryParse(string text, out SemanticVersion? version)
+    {
+        try { version = Parse(text); return true; } catch (FormatException) { version = null; return false; }
     }
     public int CompareTo(SemanticVersion? other)
     {
@@ -63,7 +68,7 @@ internal sealed class AppUpdates : IDisposable
     public event Action<UpdateStatus>? Changed;
     public AppUpdates(string version, string cache, HttpClient? http = null, bool? supported = null)
     {
-        _version = version; _beta = SemanticVersion.Parse(version).Pre.Length != 0;
+        _version = version; _beta = SemanticVersion.Parse(version).Preview;
         _cache = cache;
         _supported = supported ?? (OperatingSystem.IsWindows() && RuntimeInformation.ProcessArchitecture == Architecture.X64);
         _http = http ?? new HttpClient(new HttpClientHandler { AllowAutoRedirect = false }) { Timeout = Timeout.InfiniteTimeSpan };
@@ -90,10 +95,10 @@ internal sealed class AppUpdates : IDisposable
         {
             if (item.GetProperty("draft").GetBoolean()) continue;
             string tag = item.GetProperty("tag_name").GetString() ?? "";
-            // The initial public tags predate three-part versioning and cannot be newer than this app.
-            if (tag is "v0.1-beta" or "v0.2-beta") continue;
-            var v = SemanticVersion.Parse(tag);
-            bool preview = item.GetProperty("prerelease").GetBoolean() || v.Pre.Length != 0;
+            // A tag outside the version format (old v0.2.4-beta style, notes) is not a release of this app: skip, don't fail the check.
+            if (!SemanticVersion.TryParse(tag, out var parsed)) continue;
+            var v = parsed!;
+            bool preview = item.GetProperty("prerelease").GetBoolean() || v.Preview;
             if (!beta && preview) continue;
             releases.Add((item, v));
         }
@@ -115,7 +120,7 @@ internal sealed class AppUpdates : IDisposable
             throw new FormatException("배포 파일 주소가 저장소·태그와 일치하지 않습니다.");
         long size = asset.GetProperty("size").GetInt64();
         if (size <= 0 || size > 1024L * 1024 * 1024) throw new FormatException("배포 파일 크기가 올바르지 않습니다.");
-        return new(tagName.TrimStart('v'), url, digest[7..], size, latest.Version.Pre.Length != 0 || latest.Item.GetProperty("prerelease").GetBoolean());
+        return new(tagName, url, digest[7..], size, latest.Version.Preview || latest.Item.GetProperty("prerelease").GetBoolean());
     }
     public async Task CheckAsync()
     {

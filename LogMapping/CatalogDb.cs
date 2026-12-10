@@ -152,6 +152,7 @@ CREATE TRIGGER files_fts_ad AFTER DELETE ON files BEGIN INSERT INTO files_fts(fi
                         }
                     }
                     finally { Exec("PRAGMA wal_autocheckpoint=1000;"); }
+                    _ftsMigrated = true;
                     Exec("INSERT INTO meta(k,v) VALUES('fts_schema','2') ON CONFLICT(k) DO UPDATE SET v='2';");
                     try { _indexProgress?.Invoke(90); } catch { }
                     try { Exec("PRAGMA wal_checkpoint(TRUNCATE);"); } catch { }
@@ -256,6 +257,20 @@ CREATE TABLE IF NOT EXISTS viewer_cache(
             try { Exec("ALTER TABLE files ADD COLUMN mtime TEXT"); } catch { }
             if(GetMeta("viewer_payload")!="2") { Exec("DELETE FROM viewer_cache;"); SetMeta("viewer_payload","2"); }
             EnsureFts();
+            EnsureFolderIndex();
+        }
+
+        // 폴더만 담은 부분 색인. 검색 1단계(폴더 먼저)가 이 색인만 훑는다.
+        // 실측(C: 330만 행·폴더 24만): 전체 검색 2~16초 → 폴더 검색 0.1~0.4초.
+        // size·color·mtime까지 담아 표 본체를 읽지 않게 한다. 기존 DB는 처음 열 때 한 번 만든다.
+        private bool _ftsMigrated; // 방금 FTS 이행으로 진행률을 100까지 냈으면 0부터 다시 내지 않는다(진행률은 늘기만)
+        private void EnsureFolderIndex()
+        {
+            if (Scalar("SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name='idx_files_dirs'") > 0) return;
+            if (!_ftsMigrated) try { _indexProgress?.Invoke(0); } catch { }
+            Exec("CREATE INDEX IF NOT EXISTS idx_files_dirs ON files(drive_id, full_path, name, size, color, mtime) WHERE is_dir=1;");
+            try { Exec("PRAGMA wal_checkpoint(TRUNCATE);"); } catch { } // 색인 쓰기분을 바로 DB에 합쳐 큰 WAL을 남기지 않는다
+            if (!_ftsMigrated) try { _indexProgress?.Invoke(100); } catch { }
         }
 
         // ── 드라이브 메타 저장 (있으면 update, 없으면 insert) ──────────────────────
@@ -507,18 +522,20 @@ CREATE TABLE IF NOT EXISTS viewer_cache(
         // 3글자 이상 + FTS 사용 가능 → trigram 인덱스로 후보를 좁히고 SQL에서 관련도 정렬.
         // 그 외(2글자 이하 / FTS 미지원) → 기존 LIKE 폴백.
         public string SearchJson(string query, int limit, IEnumerable<long> ids, string? color=null,
-            string? extCsv=null, bool foldersOnly=false, string? sort=null)
+            string? extCsv=null, bool foldersOnly=false, string? sort=null, bool filesOnly=false)
         {
             query=(query??"").Trim().Replace('\\','/').Normalize(NormalizationForm.FormC);
             lock(_gate)
             {
                 using var cmd=_conn.CreateCommand();
                 var where = new List<string> { Scope(ids,"f.drive_id") };
-                bool fts=_ftsEnabled && query.EnumerateRunes().Count()>=3;
+                // 폴더만 찾을 때는 FTS 대신 폴더 부분 색인을 훑는다(흔한 단어는 FTS 후보 대부분이 파일이라 오히려 느림).
+                bool fts=!foldersOnly && _ftsEnabled && query.EnumerateRunes().Count()>=3;
                 if(fts) { where.Add("files_fts MATCH $match");cmd.Parameters.AddWithValue("$match", "\""+query.Replace("\"","\"\"")+"\""); }
                 where.Add("f.full_path LIKE $q ESCAPE '\\'");
                 if(!string.IsNullOrEmpty(color)){where.Add("f.color=$color");cmd.Parameters.AddWithValue("$color",color);}
                 if(foldersOnly)where.Add("f.is_dir=1");
+                else if(filesOnly)where.Add("f.is_dir=0");
                 if(!string.IsNullOrEmpty(extCsv))
                 {
                     bool exclude=extCsv.StartsWith('!');
@@ -530,7 +547,7 @@ CREATE TABLE IF NOT EXISTS viewer_cache(
                     ? "CASE WHEN lower(f.name)=$name THEN 0 WHEN instr(lower(f.name),$name)=1 THEN 1 WHEN instr(lower(f.name),$name)>0 THEN 2 ELSE 3 END,length(f.name),f.name COLLATE NOCASE"
                     : Order(sort,"f.");
                 cmd.CommandText="SELECT f.name,f.is_dir,f.size,f.full_path,f.color,f.mtime,f.drive_id,d.num AS driveNum,d.name AS driveName FROM "+
-                    (fts?"files_fts JOIN files f ON f.id=files_fts.rowid":"files f")+" JOIN drives d ON d.id=f.drive_id WHERE "+string.Join(" AND ",where)+" ORDER BY "+order+" LIMIT $lim";
+                    (fts?"files_fts JOIN files f ON f.id=files_fts.rowid":foldersOnly?"files f INDEXED BY idx_files_dirs":"files f")+" JOIN drives d ON d.id=f.drive_id WHERE "+string.Join(" AND ",where)+" ORDER BY "+order+" LIMIT $lim";
                 cmd.Parameters.AddWithValue("$q","%"+Escape(query)+"%");
                 if(sort=="relevance" || string.IsNullOrEmpty(sort))cmd.Parameters.AddWithValue("$name",query.ToLowerInvariant());
                 cmd.Parameters.AddWithValue("$lim",Math.Clamp(limit,1,200001));

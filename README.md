@@ -1,14 +1,14 @@
 # LogMapping
 
-**테스트 중 · Beta-Ver.0.2.7 · 정식 출시 전**
+**테스트 중 · Beta-Ver.0.2.8 · 정식 출시 전**
 
 드라이브의 파일 목록을 저장해, 드라이브를 분리한 뒤에도 파일명·경로·확장자로 검색하는 데스크톱 앱입니다.
 
-**[다운로드](https://github.com/VULCAN-HUB/LogMapping/releases/tag/Beta-Ver.0.2.7)** · **[사용 안내](#사용법)**
+**[다운로드](https://github.com/VULCAN-HUB/LogMapping/releases/tag/Beta-Ver.0.2.8)** · **[사용 안내](#사용법)**
 
 제작: **Unknown** · [홈페이지](https://vulcan-hub.github.io/) · [YouTube](https://www.youtube.com/@unknown8563)
 
-> 현재 배포본의 앱 내 업데이트 확인은 동작하지 않습니다. 새 버전은 Releases에서 직접 받으세요.
+> Beta-Ver.0.2.7 이전 배포본은 앱 안의 업데이트 확인이 동작하지 않습니다. Beta-Ver.0.2.8은 Releases에서 직접 한 번 받아 주세요. 그 뒤로는 앱 안에서 새 버전을 확인합니다.
 
 ## 기능
 
@@ -88,7 +88,7 @@ Windows 드라이브(NTFS·exFAT 등)와 **macOS 드라이브(APFS·HFS+)**를 �
 
 #### 3.1 키워드 검색
 
-상단 검색창에 파일명·폴더명·경로의 일부를 입력하고 Enter를 누르면 등록된 전체 드라이브에서 부분 일치 검색이 실행된다. 확장자 검색(`.CR3` `.mov` `.pdf` 등)도 지원한다.
+상단 검색창에 파일명·폴더명·경로의 일부를 입력하고 Enter를 누르면 등록된 전체 드라이브에서 부분 일치 검색이 실행된다. 확장자 검색(`.CR3` `.mov` `.pdf` 등)도 지원한다. 일치하는 폴더를 먼저 보여 주고, 파일은 찾는 대로 그 아래에 이어 붙인다.
 
 #### 3.2 분류 · 색상 태그 필터
 

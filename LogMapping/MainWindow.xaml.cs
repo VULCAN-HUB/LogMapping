@@ -96,7 +96,7 @@ namespace LogMapping
                     case "appInfo":
                         SendToJS("appInfoResult", new { id = msg.Id, version = AppUpdates.RunningVersion,
                             platform = "Windows · " + System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture,
-                            channel = AppUpdates.RunningVersion.Contains('-') ? "beta" : "stable" });
+                            channel = _updates.Status.Channel });
                         return;
                     case "updateCheck": await _updates.CheckAsync(); break;
                     case "updateDownload": await _updates.DownloadAsync(); break;
@@ -806,7 +806,7 @@ namespace LogMapping
         {
             Task.Run(() =>
             {
-                try { var rowsJson = Db().SearchJson(msg.Query ?? "", msg.Limit > 0 ? msg.Limit : 500,msg.DriveIds??Array.Empty<long>(),msg.Color,msg.Extensions,msg.FoldersOnly,msg.Sort); SendToJS("dbSearchResult", new { id = msg.Id, rowsJson }); }
+                try { var rowsJson = Db().SearchJson(msg.Query ?? "", msg.Limit > 0 ? msg.Limit : 500,msg.DriveIds??Array.Empty<long>(),msg.Color,msg.Extensions,msg.FoldersOnly,msg.Sort,msg.FilesOnly); SendToJS("dbSearchResult", new { id = msg.Id, rowsJson }); }
                 catch (Exception ex) { SendToJS("dbSearchResult", new { id = msg.Id, error = ex.Message }); }
             });
         }
@@ -999,6 +999,7 @@ namespace LogMapping
         public string? Sort { get; set; }
         public string? VolumeId { get; set; }
         public bool FoldersOnly { get; set; }
+        public bool FilesOnly { get; set; }
         public bool IncludeMac { get; set; }
         public JsonElement? Meta { get; set; }
     }

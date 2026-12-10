@@ -14,7 +14,7 @@ function context() {
   c.window = c; vm.createContext(c); vm.runInContext(script, c);
   return { c, nodes, calls };
 }
-function state(State, extra = {}) { return { State, Message: State, CurrentVersion: '0.2.5-beta.1', Channel: 'beta', Received: 2, Total: 8, CanOpen: State === 'ready', ...extra }; }
+function state(State, extra = {}) { return { State, Message: State, CurrentVersion: 'Beta-Ver.0.2.8', Channel: 'beta', Received: 2, Total: 8, CanOpen: State === 'ready', ...extra }; }
 (async () => {
   await test('all states render controls and unsupported stays distinct', async () => {
     const { c, nodes } = context();
@@ -28,8 +28,8 @@ function state(State, extra = {}) { return { State, Message: State, CurrentVersi
     }
   });
   await test('runtime About version and platform, beta visible', async () => {
-    const { c, nodes } = context(); c.callNative = async type => type === 'appInfo' ? { version: '9.8.7-beta.2', channel: 'beta', platform: 'Windows · X64' } : { status: state('idle') };
-    await c.openAbout(); assert.match(nodes['about-version'].textContent, /9.8.7-beta.2.*PREVIEW/); assert.equal(nodes['about-platform'].textContent, 'Windows · X64');
+    const { c, nodes } = context(); c.callNative = async type => type === 'appInfo' ? { version: 'Beta-Ver.9.8.7', channel: 'beta', platform: 'Windows · X64' } : { status: state('idle') };
+    await c.openAbout(); assert.match(nodes['about-version'].textContent, /^Beta-Ver\.9\.8\.7$/); assert.equal(nodes['about-platform'].textContent, 'Windows · X64');
   });
   await test('font license returns to About', async () => {
     const { c, nodes } = context(); await c.showFontLicenses();

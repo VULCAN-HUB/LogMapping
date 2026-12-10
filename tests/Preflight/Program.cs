@@ -36,6 +36,24 @@ if(args[0]=="--backup-policy") {
     if(!description.GetProperty("autoBackupSkipped").GetBoolean()||source.BackupIfDirty())throw new Exception("Large DB backup policy failed");
     Console.WriteLine("PASS >1GB dirty database explicitly skips exit backup; manual backup/restore tested separately");return 0;
 }
+if(args[0]=="--bench") {
+    // Read-only timing of the searches the UI actually sends (limit 50001) on an existing scale fixture.
+    var openSw=Stopwatch.StartNew();
+    using var db=new CatalogDb(Path.Combine(Path.GetFullPath(args[1]),"large.db"));
+    Console.WriteLine($"BENCH open (folder index migration on first open) {openSw.Elapsed.TotalSeconds:F3}s");
+    var benchIds=JsonDocument.Parse(db.DescribeJson()).RootElement.GetProperty("drives").EnumerateArray().Select(x=>x.GetProperty("id").GetInt64()).ToArray();
+    foreach(var (label,run) in new (string,Func<string>)[]{
+        ("common word, relevance",()=>db.SearchJson("asset",50001,benchIds)),
+        ("common word, folders phase",()=>db.SearchJson("asset",50001,benchIds,foldersOnly:true)),
+        ("common word, files phase",()=>db.SearchJson("asset",50001,benchIds,filesOnly:true)),
+        ("two chars, folders phase",()=>db.SearchJson("26",50001,benchIds,foldersOnly:true)),
+        ("common word, size-desc",()=>db.SearchJson("asset",50001,benchIds,sort:"size-desc")),
+        ("two chars, relevance",()=>db.SearchJson("26",50001,benchIds)),
+        ("unique name",()=>db.SearchJson("asset-6399999",50001,benchIds)),
+        ("children of root",()=>db.GetChildrenJson(benchIds[^1],"")),
+    }) for(int pass=1;pass<=2;pass++){var sw=Stopwatch.StartNew();var rows=JsonDocument.Parse(run()).RootElement.GetArrayLength();Console.WriteLine($"BENCH {label} pass{pass}: {sw.Elapsed.TotalSeconds:F3}s rows={rows}");}
+    return 0;
+}
 if(args[0]=="--export-existing") {
     using var source=new CatalogDb(Path.Combine(Path.GetFullPath(args[1]),"large.db"));
     var exportIds=JsonDocument.Parse(source.DescribeJson()).RootElement.GetProperty("drives").EnumerateArray().Select(x=>x.GetProperty("id").GetInt64()).ToArray();
