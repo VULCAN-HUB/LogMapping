@@ -4,9 +4,9 @@
 
 드라이브의 파일 목록을 저장해, 드라이브를 분리한 뒤에도 파일명·경로·확장자로 검색하는 데스크톱 앱입니다.
 
-**[다운로드](https://github.com/VULCAN-HUB/LogMapping/releases/tag/Beta-Ver.0.2.8)** · **[사용 안내](#사용법)**
+**[다운로드](https://github.com/unknown8563/LogMapping/releases/tag/Beta-Ver.0.2.8)** · **[사용 안내](#사용법)**
 
-제작: **Unknown** · [홈페이지](https://vulcan-hub.github.io/) · [YouTube](https://www.youtube.com/@unknown8563)
+제작: **Unknown** · [홈페이지](https://unknown8563.github.io/) · [YouTube](https://www.youtube.com/@unknown8563)
 
 > Beta-Ver.0.2.7 이전 배포본은 앱 안의 업데이트 확인이 동작하지 않습니다. Beta-Ver.0.2.8은 Releases에서 직접 한 번 받아 주세요. 그 뒤로는 앱 안에서 새 버전을 확인합니다.
 
@@ -164,7 +164,7 @@ LogMapping이 없는 환경에서도 열 수 있는 독립형 HTML을 생성한�
 
 ## 버전 기록
 
-새 버전이 나오면 맨 위에 항목을 추가합니다. 이전 항목은 고치거나 지우지 않습니다. 버전별 실행 파일·해시·검증 내역은 [Releases](https://github.com/VULCAN-HUB/LogMapping/releases)에 있습니다.
+새 버전이 나오면 맨 위에 항목을 추가합니다. 이전 항목은 고치거나 지우지 않습니다. 버전별 실행 파일·해시·검증 내역은 [Releases](https://github.com/unknown8563/LogMapping/releases)에 있습니다.
 
 ### Beta-Ver.0.2.8 · 2026-12-10
 - 수정: 앱 내 업데이트 확인이 새 버전 표기(`Beta-Ver.X.Y.Z`) 태그를 읽습니다.
@@ -206,7 +206,7 @@ LogMapping이 없는 환경에서도 열 수 있는 독립형 HTML을 생성한�
 
 [MIT License](LICENSE) © 2026 Unknown
 
-[공개 정책: VULCAN-0.3](https://github.com/VULCAN-HUB/RawBaker/blob/main/PUBLICATION_POLICY.md)
+[공개 정책: VULCAN-0.3](https://github.com/unknown8563/RawBaker/blob/main/PUBLICATION_POLICY.md)
 
 ---
 
