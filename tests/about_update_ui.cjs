@@ -69,16 +69,5 @@ function state(State, extra = {}) { return { State, Message: State, CurrentVersi
     c._jobs=0;await c.applyUpdate();assert.equal(calls[0].type,'updateApply');
     c.renderUpdate(state('installing'));assert.equal(c._closingForExit,true);assert.equal(nodes['update-apply'].hidden,true);
   });
-  await test('locked state shows PC number and unlock form, hides check; unlock sends code', async () => {
-    const { c, nodes, calls } = context();
-    c.renderUpdate(state('locked')); assert.equal(nodes['update-locked'].hidden, false); assert.equal(nodes['update-check'].hidden, true);
-    c.renderUpdate(state('idle')); assert.equal(nodes['update-locked'].hidden, true); assert.equal(nodes['update-check'].hidden, false);
-    c.callNative = async type => type === 'appInfo' ? { version: 'Beta-Ver.0.2.9', platform: 'Windows · X64', pcNumber: 'ABCD-EFGH-IJKL-MNOP' } : { status: state('locked') };
-    await c.openAbout(); assert.equal(nodes['update-pc'].textContent, 'ABCD-EFGH-IJKL-MNOP');
-    c.document.getElementById('update-code').value = ''; await c.unlockUpdates(); assert.match(nodes['about-error'].textContent, /붙여 넣/);
-    let sent; c.callNative = async (type, args) => { sent = { type, args }; return { status: state('idle') }; };
-    c.document.getElementById('update-code').value = ' AAAAA-BBBBB '; await c.unlockUpdates();
-    assert.equal(sent.type, 'updateUnlock'); assert.equal(sent.args.content, ' AAAAA-BBBBB '); assert.equal(nodes['update-code'].value, ''); assert.equal(nodes['update-locked'].hidden, true);
-  });
   console.log(`Passed ${passed}; failed 0`);
 })().catch(e => { console.error(e); process.exitCode = 1; });

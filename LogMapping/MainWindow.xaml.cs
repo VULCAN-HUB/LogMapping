@@ -87,11 +87,6 @@ namespace LogMapping
 
         private readonly AppUpdates _updates = new(AppUpdates.RunningVersion, Path.Combine(_localBase, "updates"));
 
-        private static string PcNumberOrEmpty()
-        {
-            try { return UpdateUnlock.Grouped(UpdateUnlock.PcNumber(), 4); } catch (InvalidOperationException) { return ""; }
-        }
-
         private async void HandleUpdateMessage(WebMessage msg)
         {
             try
@@ -101,12 +96,8 @@ namespace LogMapping
                     case "appInfo":
                         SendToJS("appInfoResult", new { id = msg.Id, version = AppUpdates.RunningVersion,
                             platform = "Windows · " + System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture,
-                            channel = _updates.Status.Channel, pcNumber = PcNumberOrEmpty() });
+                            channel = _updates.Status.Channel });
                         return;
-                    case "updateUnlock":
-                        if (!_updates.Unlock(msg.Content ?? ""))
-                        { SendToJS("updateUnlockResult", new { id = msg.Id, error = "이 PC에 맞는 해제 코드가 아닙니다. PC 번호를 다시 확인해 주세요." }); return; }
-                        break;
                     case "updateCheck": await _updates.CheckAsync(); break;
                     case "updateDownload": await _updates.DownloadAsync(); break;
                     case "updateCancel": _updates.Cancel(); break;
@@ -223,7 +214,7 @@ namespace LogMapping
 
                 switch (msg.Type)
                 {
-                    case "appInfo": case "updateStatus": case "updateCheck": case "updateDownload": case "updateCancel": case "updateOpenFolder": case "updateApply": case "updateUnlock":
+                    case "appInfo": case "updateStatus": case "updateCheck": case "updateDownload": case "updateCancel": case "updateOpenFolder": case "updateApply":
                         HandleUpdateMessage(msg); break;
                     case "readFile": HandleReadFile(msg); break;
                     case "writeFile": HandleWriteFile(msg); break;

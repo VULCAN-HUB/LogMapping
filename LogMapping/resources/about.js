@@ -8,7 +8,6 @@ async function openAbout() {
     const info = await callNative('appInfo');
     document.getElementById('about-version').textContent = info.version;
     document.getElementById('about-platform').textContent = info.platform;
-    document.getElementById('update-pc').textContent = info.pcNumber || '읽을 수 없음';
     const result = await callNative('updateStatus');
     renderUpdate(result.status);
   } catch (e) { aboutError(e); }
@@ -42,9 +41,6 @@ function renderUpdate(state) {
   const busy = updatePending || phase === 'checking' || phase === 'downloading' || phase === 'installing';
   document.getElementById('update-channel').textContent = '현재 ' + value('CurrentVersion') + ' · ' + (value('Channel') === 'beta' ? '베타 채널 (테스트판 포함)' : '정식 채널');
   document.getElementById('update-status').textContent = value('Message') + (phase === 'downloading' ? ' ' + (value('Received') / 1048576).toFixed(1) + ' / ' + (value('Total') / 1048576).toFixed(1) + ' MiB' : '');
-  const locked = phase === 'locked';
-  document.getElementById('update-locked').hidden = !locked;
-  document.getElementById('update-check').hidden = locked;
   document.getElementById('update-check').disabled = busy;
   document.getElementById('update-download').hidden = phase !== 'available';
   document.getElementById('update-download').disabled = busy;
@@ -64,13 +60,6 @@ async function updateAction(action) {
   try { const result = await callNative(action, {}, 31 * 60 * 1000); renderUpdate(result.status); }
   catch (e) { aboutError(e); }
   finally { if (!cancelling) updatePending = false; renderUpdate(updateState); }
-}
-async function unlockUpdates() {
-  const input = document.getElementById('update-code');
-  if (!input.value.trim()) { aboutError(Error('해제 코드를 붙여 넣으세요.')); return; }
-  aboutError(null);
-  try { const result = await callNative('updateUnlock', { content: input.value }); input.value = ''; renderUpdate(result.status); }
-  catch (e) { aboutError(e); }
 }
 async function openUpdateFolder() {
   if (_closingForExit || _catalogLoading || _mutations || _jobs || _scanProgressCb) {

@@ -8,7 +8,7 @@
 
 제작: **Unknown** · [홈페이지](https://unknown8563.github.io/) · [YouTube](https://www.youtube.com/@unknown8563)
 
-> 새 버전은 [Releases](https://github.com/unknown8563/LogMapping/releases)에서 누구나 직접 내려받을 수 있습니다. 앱 안의 자동 업데이트는 개발자가 허락한 PC에서만 열립니다(정보 화면의 PC 번호로 해제 코드 발급).
+> Beta-Ver.0.2.8 이하는 옛 저장소 주소를 보므로 앱 안에서 새 버전을 찾지 못합니다. Beta-Ver.0.2.9는 [Releases](https://github.com/unknown8563/LogMapping/releases)에서 직접 한 번 받아 주세요. 그 뒤로는 앱 안에서 새 버전을 확인합니다.
 
 ## 기능
 
@@ -167,9 +167,9 @@ LogMapping이 없는 환경에서도 열 수 있는 독립형 HTML을 생성한�
 새 버전이 나오면 맨 위에 항목을 추가합니다. 이전 항목은 고치거나 지우지 않습니다. 버전별 실행 파일·해시·검증 내역은 [Releases](https://github.com/unknown8563/LogMapping/releases)에 있습니다.
 
 ### Beta-Ver.0.2.9 · 2026-12-10
-- 변경: 앱 안의 자동 업데이트를 기본으로 잠갔습니다. 정보 화면에 PC 번호가 보이고, 개발자에게 받은 해제 코드를 붙여 넣은 PC만 업데이트 확인·다운로드를 쓸 수 있습니다. 깃허브 직접 다운로드는 누구나 가능합니다.
-- 변경: 저장소 주소가 `unknown8563`으로 바뀌었습니다. 정보 화면에서 Discord 항목을 뺐습니다.
-- 알려진 문제: Beta-Ver.0.2.8 이하는 옛 저장소 주소를 보므로 앱 안에서 이 버전을 찾지 못합니다. 직접 내려받아 주세요.
+- 변경: 업데이트 확인 저장소 주소가 `unknown8563/LogMapping`으로 바뀌었습니다(깃허브 계정 이름 변경).
+- 변경: 정보 화면에서 Discord 항목을 뺐습니다.
+- 알려진 문제: Beta-Ver.0.2.8 이하는 옛 주소를 보므로 앱 안에서 이 버전을 찾지 못합니다. 직접 내려받아 주세요.
 
 ### Beta-Ver.0.2.8 · 2026-12-10
 - 수정: 앱 내 업데이트 확인이 새 버전 표기(`Beta-Ver.X.Y.Z`) 태그를 읽습니다.
