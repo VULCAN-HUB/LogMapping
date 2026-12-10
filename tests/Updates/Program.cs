@@ -4,10 +4,17 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 
+if (args.Length > 0 && args[0] == "--pc")
+{
+    // 실제 PC 번호 출력, 코드가 주어지면 실제 검증 열쇠로 확인(파일은 쓰지 않음).
+    Console.WriteLine(UpdateUnlock.Grouped(UpdateUnlock.PcNumber(), 4));
+    if (args.Length > 1) Console.WriteLine(UpdateUnlock.Verify(UpdateUnlock.PcNumber(), args[1]) ? "VALID" : "INVALID");
+    return;
+}
 if (args.Length > 0 && args[0] == "--live")
 {
     string cache = args.Length > 1 ? Path.GetFullPath(args[1]) : Path.Combine(Path.GetTempPath(), "LogMapping-live-" + Guid.NewGuid().ToString("N"));
-    using var live = new AppUpdates("Beta-Ver.0.2.6", cache);
+    using var live = new AppUpdates("Beta-Ver.0.2.6", cache, unlocked: true);
     await live.CheckAsync();
     Console.WriteLine(JsonSerializer.Serialize(live.Status));
     if (live.Status.State != "available") throw new Exception("Expected a newer published beta for the simulated older version.");
@@ -28,11 +35,11 @@ byte[] payload = Encoding.UTF8.GetBytes("synthetic-package-only");
 string hash = Convert.ToHexString(SHA256.HashData(payload)).ToLowerInvariant();
 object Release(string tag, bool preview = false, string asset = "LogMapping.exe", string? digest = null, string? url = null) => new {
     tag_name = tag, prerelease = preview, draft = false, assets = new[] { new { name = asset, size = payload.Length,
-    digest = digest ?? "sha256:" + hash, browser_download_url = url ?? $"https://github.com/VULCAN-HUB/LogMapping/releases/download/{tag}/{asset}" } }
+    digest = digest ?? "sha256:" + hash, browser_download_url = url ?? $"https://github.com/unknown8563/LogMapping/releases/download/{tag}/{asset}" } }
 };
 string Json(params object[] records) => JsonSerializer.Serialize(records);
 string feed = Json(Release("Beta-Ver.0.2.9", true));
-AppUpdates Service(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> handler) => new("Beta-Ver.0.2.8", Path.Combine(root, Guid.NewGuid().ToString("N")), new HttpClient(new Handler(handler)), true);
+AppUpdates Service(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> handler) => new("Beta-Ver.0.2.8", Path.Combine(root, Guid.NewGuid().ToString("N")), new HttpClient(new Handler(handler)), true, unlocked: true);
 HttpResponseMessage Ok(string text) => new(HttpStatusCode.OK) { Content = new StringContent(text) };
 HttpResponseMessage Binary(byte[] bytes) => new(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) };
 await Test("VULCAN version labels parse and order numerically", () => Sync(() => {
@@ -123,11 +130,29 @@ await Test("redirect outside GitHub storage blocked", async () => {
     await service.CheckAsync(); await service.DownloadAsync(); Assert(service.Status.State == "error" && !service.Status.CanOpen);
 });
 await Test("brand and download URL allowlists reject arbitrary commands", () => Sync(() => {
-    Assert(AppUpdates.BrandUrl("discord") == "https://discord.gg/fmwEzmCzPz"); Assert(AppUpdates.BrandUrl("https://example.invalid") == null);
-    foreach (var url in new[] { "http://github.com/VULCAN-HUB/LogMapping/releases/download/v1/a", "https://github.com/other/repo/releases/download/v1/a", "https://github.com.evil.invalid/a", "https://user@release-assets.githubusercontent.com/a", "https://release-assets.githubusercontent.com:444/a" }) Assert(!AppUpdates.AllowedDownload(new Uri(url)));
+    Assert(AppUpdates.BrandUrl("discord") == null); Assert(AppUpdates.BrandUrl("releases") == "https://github.com/unknown8563/LogMapping/releases"); Assert(AppUpdates.BrandUrl("https://example.invalid") == null);
+    foreach (var url in new[] { "http://github.com/unknown8563/LogMapping/releases/download/v1/a", "https://github.com/other/repo/releases/download/v1/a", "https://github.com.evil.invalid/a", "https://user@release-assets.githubusercontent.com/a", "https://release-assets.githubusercontent.com:444/a" }) Assert(!AppUpdates.AllowedDownload(new Uri(url)));
+}));
+await Test("locked updates make no network request until a matching code is entered", async () => {
+    using var service = new AppUpdates("Beta-Ver.0.2.8", root, new HttpClient(new Handler((_, _) => throw new Exception("network attempted"))), true, unlocked: false);
+    Assert(service.Status.State == "locked");
+    await service.CheckAsync(); await service.DownloadAsync(); Assert(service.Status.State == "locked");
+    Assert(!service.Unlock("wrong", _ => false) && service.Status.State == "locked");
+    Assert(service.Unlock("right", _ => true) && service.Status.State == "idle");
+});
+await Test("unlock code spec matches the owner generator (cross-language vector)", () => Sync(() => {
+    const string pub = "MpxDV4kQa9jUGL6qlT2Z6CchCrZlFDTYSaVwLRJbFEF7Drv89APf0noxZb7gj1uPCRdN/UdzEGOUlxDdKhfhyg==";
+    const string code = "TGIBN-G3QSP-GEDQA-PBPDI-2M2JF-MIWQ2-RMHFX-FZBQM-3HWPB-VNXLJ-2UZW6-SP3KX-PGETG-GWAAK-P55QZ-GF36R-RKP5D-6THNT-T6HRP-Q25PW-YMA";
+    string pc = UpdateUnlock.PcNumber("00000000-1111-2222-3333-444444444444");
+    Assert(pc == "DX3CZYGC6CHSGHNW" && UpdateUnlock.PcNumber(" 00000000-1111-2222-3333-444444444444 ".ToUpperInvariant()) == pc);
+    Assert(UpdateUnlock.Verify(pc, code, pub) && UpdateUnlock.Verify(pc, code.ToLowerInvariant().Replace("-", " "), pub));
+    Assert(!UpdateUnlock.Verify(UpdateUnlock.PcNumber("other-pc"), code, pub));
+    Assert(!UpdateUnlock.Verify(pc, code.Replace("TGIBN", "TGIBM"), pub) && !UpdateUnlock.Verify(pc, "", pub) && !UpdateUnlock.Verify(pc, "!!!", pub));
+    Assert(!UpdateUnlock.Verify(pc, code)); // 시험 열쇠로 만든 코드는 실제 검증 열쇠로는 통과하지 않는다
+    Assert(UpdateUnlock.Grouped("ABCDEFGHIJKLMNOP", 4) == "ABCD-EFGH-IJKL-MNOP");
 }));
 await Test("unsupported platform makes no network request", async () => {
-    using var service = new AppUpdates("Ver.1.0.0", root, new HttpClient(new Handler((_, _) => throw new Exception("network attempted"))), false);
+    using var service = new AppUpdates("Ver.1.0.0", root, new HttpClient(new Handler((_, _) => throw new Exception("network attempted"))), false, unlocked: true);
     await service.CheckAsync(); await service.DownloadAsync(); Assert(service.Status.State == "unavailable");
 });
 InstallPlan Plan()

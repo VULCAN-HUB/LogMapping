@@ -50,23 +50,25 @@ internal sealed record UpdateStatus(string State, string Message, string Current
 
 internal sealed class AppUpdates : IDisposable
 {
-    public const string Repository = "VULCAN-HUB/LogMapping";
+    public const string Repository = "unknown8563/LogMapping";
     public static string RunningVersion => (Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "0.0.0").Split('+')[0];
     public static string? BrandUrl(string key) => key switch {
         "youtube" => "https://www.youtube.com/@unknown8563",
-        "discord" => "https://discord.gg/fmwEzmCzPz", _ => null };
+        "releases" => $"https://github.com/{Repository}/releases", _ => null };
     private readonly HttpClient _http;
     private readonly string _cache;
     private readonly string _version;
     private readonly bool _beta;
     private readonly bool _supported;
+    private bool _unlocked;
+    private const string LockedMessage = "앱 내 자동 업데이트는 허락된 PC에서만 사용할 수 있습니다. 새 버전은 깃허브에서 직접 내려받으세요.";
     private readonly SemaphoreSlim _gate = new(1, 1);
     private CancellationTokenSource? _cancel;
     private UpdateAsset? _candidate;
     private string? _verifiedFile;
     public UpdateStatus Status { get; private set; }
     public event Action<UpdateStatus>? Changed;
-    public AppUpdates(string version, string cache, HttpClient? http = null, bool? supported = null)
+    public AppUpdates(string version, string cache, HttpClient? http = null, bool? supported = null, bool? unlocked = null)
     {
         _version = version; _beta = SemanticVersion.Parse(version).Preview;
         _cache = cache;
@@ -75,7 +77,18 @@ internal sealed class AppUpdates : IDisposable
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("LogMapping-Update/1.0");
         _http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
         Status = new("idle", "확인 버튼을 눌러 새 버전을 조회하세요.", version, _beta ? "beta" : "stable");
+        _unlocked = unlocked ?? UpdateUnlock.IsUnlocked();
         if (!_supported) Set("unavailable", "이 플랫폼의 업데이트 패키지는 지원하지 않습니다.");
+        else if (!_unlocked) Set("locked", LockedMessage);
+    }
+    // 해제 코드가 이 PC에 맞으면 저장하고 업데이트 확인을 연다.
+    public bool Unlock(string code, Func<string, bool>? tryUnlock = null)
+    {
+        if (!_supported || _unlocked) return _unlocked;
+        if (!(tryUnlock ?? UpdateUnlock.TryUnlock)(code ?? "")) return false;
+        _unlocked = true;
+        Set("idle", "해제됐습니다. 업데이트 확인 버튼을 눌러 새 버전을 조회하세요.");
+        return true;
     }
     private void Set(string state, string message, long received = 0, long total = 0)
     {
@@ -124,7 +137,7 @@ internal sealed class AppUpdates : IDisposable
     }
     public async Task CheckAsync()
     {
-        if (!_supported || !await _gate.WaitAsync(0)) return;
+        if (!_supported || !_unlocked || !await _gate.WaitAsync(0)) return;
         try
         {
             _candidate = null; _verifiedFile = null;
@@ -162,7 +175,7 @@ internal sealed class AppUpdates : IDisposable
     }
     public async Task DownloadAsync()
     {
-        if (!_supported || !await _gate.WaitAsync(0)) return;
+        if (!_supported || !_unlocked || !await _gate.WaitAsync(0)) return;
         string? partial = null;
         try
         {
