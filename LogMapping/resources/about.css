@@ -4,8 +4,6 @@
 :root,button,input,select,textarea{font-family:Pretendard,'Malgun Gothic',sans-serif}
 [hidden]{display:none!important}
 .about-appname{font-family:Rajdhani,Pretendard,sans-serif;font-weight:700}
-.brand-help{width:24px;height:24px;flex-shrink:0;border-radius:50%;border:1px solid var(--t2);background:transparent;color:var(--t0);cursor:pointer;font-size:14px}
-.brand-help:hover{color:var(--acc);border-color:var(--acc)}
 .about-overlay{padding:12px;z-index:250}
 .about-dialog{width:390px;max-width:100%;max-height:calc(100dvh - 24px);border-radius:15px;display:flex;flex-direction:column}
 .about-header{height:90px;min-height:90px;padding:15px 20px;gap:14px;background:linear-gradient(120deg,#C0390B,#D35400)}
